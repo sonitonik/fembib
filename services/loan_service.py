@@ -9,10 +9,10 @@ from datetime import date, timedelta
 
 # Geschäftsregeln für die Verwaltung von Ausleihen 
 # und Reservierungen von Büchern
-max_extensions = 3
-max_loans = 3
+max_extensions = 2
+max_loans = 2
 reservation_expiry_days = 7
-loan_duration_days = 42
+loan_duration_days = 21
 
 
 # Funktion für die Verwaltung von Reservierungen von Büchern
@@ -193,6 +193,16 @@ def get_all_active_loans():
     try:
         return (session.query(Loan)
                 .filter(Loan.status.in_(['active', 'overdue'])).all())
+    finally:
+        session.close()
+
+# Notiz zu einer Ausleihe oder Reservierung hinzufügen
+def add_note_to_loan(loan_id, note):
+    session = SessionLocal()
+    try:
+        loan = session.query(Loan).filter(Loan.id == loan_id).first()
+        loan.notes = note
+        session.commit()
     finally:
         session.close()
           

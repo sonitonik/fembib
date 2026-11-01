@@ -160,6 +160,14 @@ def get_author_by_name(name):
     finally:
         session.close()
 
+# Autor:in anhand ihrer ID abrufen
+def get_author_by_id(author_id):
+    session = SessionLocal()
+    try:
+        return session.query(Author).filter(Author.id == author_id).first()
+    finally:
+        session.close()
+
 
 # Kategorie hinzufügen
 def add_category(name, description): 
@@ -171,6 +179,15 @@ def add_category(name, description):
         session.add(category)
         session.commit()
     finally: 
+        session.close()
+
+
+# Kategorie anhand der ID abrufen
+def get_category_by_id(category_id):
+    session = SessionLocal()
+    try:
+        return session.query(Category).filter(Category.id == category_id).first()
+    finally:
         session.close()
 
 
@@ -223,6 +240,14 @@ def update_tag(tag_id, name=None):
         if name:
             tag.name = name
         session.commit()
+    finally:
+        session.close()
+
+# Tag anhand der ID abrufen
+def get_tag_by_id(tag_id):
+    session = SessionLocal()
+    try:
+        return session.query(Tag).filter(Tag.id == tag_id).first()
     finally:
         session.close()
 

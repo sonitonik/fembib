@@ -7,7 +7,7 @@ from datetime import date
 from utilities.ui import hide_sidebar
 
 
-st.set_page_config(page_title='FemLib - Meine Ausleihen', page_icon='📚', 
+st.set_page_config(page_title='FemBib - Meine Ausleihen', page_icon='📚', 
                    layout='wide', initial_sidebar_state='collapsed')
 
 hide_sidebar()

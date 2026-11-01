@@ -4,7 +4,7 @@ from services.loan_service import reserve_book
 from utilities.ui import hide_sidebar
 
 
-st.set_page_config(page_title='FemLib - Buchdetails', page_icon='📚', 
+st.set_page_config(page_title='FemBib - Buchdetails', page_icon='📚', 
                    layout='wide', initial_sidebar_state='collapsed')
 
 hide_sidebar()
