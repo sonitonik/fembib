@@ -35,127 +35,111 @@ def send_mail(to_adress: str, subject: str, body: str):
         server.sendmail(SMTP_USER, to_adress, msg.as_string())
 
 
+def _group_by_user(loans):
+    grouped = defaultdict(list)
+    for loan in loans:
+        grouped[loan.user].append(loan)
+    return grouped
+
+
+def _book_list(user_loans):
+    return '\n'.join(
+        f"- {loan.book.title} (fällig am {loan.due_date.strftime('%d.%m.%Y')})"
+        for loan in user_loans
+    )
+
+
 def mail_reminder():
-     session = SessionLocal()
-     today = date.today()
-     cutoff_overdue = today - timedelta(days=2)
-     cutoff_predue = today + timedelta(days=7)
-     cutoff_predue_last_day = today + timedelta(days=1)
+    session = SessionLocal()
+    today = date.today()
 
-     try: 
-          
-          predue_loans = (session.query(Loan)
-                                    .filter(Loan.status.in_(['active']))
-                                    .filter(Loan.due_date == cutoff_predue)
-                                    .filter(Loan.last_reminder_sent == None)
-                                    .options(joinedload(Loan.book),
-                                             joinedload(Loan.user))
-                                    .all())
-          user_predue = defaultdict(list)
-          
-          for loan in predue_loans:
-            user_predue[loan.user].append((loan, loan.book.title, loan.due_date))
-          
-          for user, loan_books in user_predue.items():
-            book_list = '\n'.join(
-                f"- {title} (fällig am {due.strftime('%d.%m.%Y')})"
-                for _, title, due in loan_books
-                )
-            
+    day_predue = today + timedelta(days=7)       # 7 Tage vor Fälligkeit
+    day_last = today + timedelta(days=1)         # 1 Tag vor Fälligkeit
+    day_overdue = today - timedelta(days=2)      # 2 Tage nach Fälligkeit
+
+    # Schutz gegen doppelten Versand am selben Tag
+    not_sent_today = (
+        (Loan.last_reminder_sent == None) |
+        (Loan.last_reminder_sent < today)
+    )
+
+    try:
+        # --- 1) Eine Woche vor Fälligkeit ---
+        loans = (session.query(Loan)
+                 .filter(Loan.status.in_(['active']))
+                 .filter(Loan.due_date == day_predue)
+                 .filter(not_sent_today)
+                 .options(joinedload(Loan.book), joinedload(Loan.user))
+                 .all())
+
+        for user, user_loans in _group_by_user(loans).items():
             body = (
-                f'Liebe Nutzer:in {user.name}, \n\n'
-                f'wir möchten Dich daran erinnern, dass folgende Bücher in einer Woche zurückgegeben werden müssen: \n\n'
-                f'{book_list}\n\n'
-                f'Bitte gib diese rechtzeitig zurück. \n\n'
-                f'\n\n'
+                f'Liebe Nutzer:in {user.name},\n\n'
+                f'wir möchten Dich daran erinnern, dass folgende Bücher '
+                f'in einer Woche zurückgegeben werden müssen:\n\n'
+                f'{_book_list(user_loans)}\n\n'
+                f'Bitte gib diese rechtzeitig zurück.\n\n'
                 f'Deine FemBib'
-                )
-            
-            send_mail(
-                to_adress = user.mail,
-                subject = 'Erinnerung: Bücher bald fällig',
-                body = body
-                )
-            
-            for loan, _, _ in loan_books:
+            )
+            send_mail(to_adress=user.mail,
+                      subject='Erinnerung: Bücher bald fällig',
+                      body=body)
+            for loan in user_loans:
                 loan.last_reminder_sent = today
+            session.commit()
 
-        
+        # --- 2) Einen Tag vor Fälligkeit ---
+        loans = (session.query(Loan)
+                 .filter(Loan.status.in_(['active']))
+                 .filter(Loan.due_date == day_last)
+                 .filter(not_sent_today)
+                 .options(joinedload(Loan.book), joinedload(Loan.user))
+                 .all())
 
-          predue_loans_last_day = (session.query(Loan)
-                                   .filter(Loan.status.in_(['active']))
-                                   .filter(Loan.due_date == cutoff_predue_last_day)
-                                   .options(joinedload(Loan.book),
-                                            joinedload(Loan.user))
-                                            .all())
-          
-          user_predue_last_day= defaultdict(list)
-          
-          
-          for loan in predue_loans_last_day:
-            user_predue_last_day[loan.user].append((loan, loan.book.title, loan.due_date))
-                                        
-          for user, loan_books in user_predue_last_day.items():
-                book_list = '\n'.join(
-                    f"- {title} (fällig am {due.strftime('%d.%m.%Y')})"
-                    for _, title, due in loan_books
-                    )
-                      
-                body = (
-                    f'Liebe Nutzer:in {user.name}, \n\n'
-                    f'wir möchten Dich daran erinnern, dass folgende Bücher morgen zurückgegeben werden müssen: \n\n'
-                    f'{book_list}\n\n'
-                    f'Bitte gib diese rechtzeitig zurück. \n\n'
-                    f'\n\n'
-                    f'Deine FemBib'
-                    )
-                      
-                send_mail(
-                    to_adress = user.mail,
-                    subject = 'Erinnerung: Bücher morgen fällig',
-                    body = body
-                    )
-                      
-                for loan, _, _ in loan_books:
-                    loan.last_reminder_sent = today
+        for user, user_loans in _group_by_user(loans).items():
+            body = (
+                f'Liebe Nutzer:in {user.name},\n\n'
+                f'wir möchten Dich daran erinnern, dass folgende Bücher '
+                f'morgen zurückgegeben werden müssen:\n\n'
+                f'{_book_list(user_loans)}\n\n'
+                f'Bitte gib diese rechtzeitig zurück.\n\n'
+                f'Deine FemBib'
+            )
+            send_mail(to_adress=user.mail,
+                      subject='Erinnerung: Bücher morgen fällig',
+                      body=body)
+            for loan in user_loans:
+                loan.last_reminder_sent = today
+            session.commit()
 
+        # --- 3) Zwei Tage nach Fälligkeit ---
+        loans = (session.query(Loan)
+                 .filter(Loan.status.in_(['active', 'overdue']))
+                 .filter(Loan.due_date == day_overdue)
+                 .filter(not_sent_today)
+                 .options(joinedload(Loan.book), joinedload(Loan.user))
+                 .all())
 
-          overdue_loans = (session.query(Loan)
-                           .filter(Loan.status.in_(['overdue']))
-                           .filter((Loan.last_reminder_sent == None) | 
-                                   (Loan.last_reminder_sent == cutoff_overdue))
-                           .options(joinedload(Loan.book), 
-                                    joinedload(Loan.user))
-                           .all())
-          
-          user_overdue = defaultdict(list)
+        for user, user_loans in _group_by_user(loans).items():
+            body = (
+                f'Huhu, {user.name},\n\n'
+                f'hast du uns etwa vergessen??\n\n'
+                f'Wir warten auf unser Buch / unsere Bücher:\n\n'
+                f'{_book_list(user_loans)}\n\n'
+                f'Wir sehen, du hast einen richtig guten Geschmack, aber bitte '
+                f'gib das Buch / die Bücher so schnell wie möglich zurück, '
+                f'denn auch andere möchten es lesen :)\n\n'
+                f'Deine FemBib'
+            )
+            send_mail(to_adress=user.mail,
+                      subject='Rückgabe überfällig',
+                      body=body)
+            for loan in user_loans:
+                loan.last_reminder_sent = today
+            session.commit()
 
-          for loan in overdue_loans:
-              user_overdue[loan.user].append((loan, loan.book.title, loan.due_date))
-
-          for user, loan_books in user_overdue.items():
-              book_list = '\n'.join(f'- {title}' for _, title in loan_books)
-              body = (
-                  f'Huhu, {user.name}, \n\n'
-                  f'hast du uns etwa vergessen?? ☹️\n\n'
-                  f'Wir warten auf unser Buch / unsere Bücher:\n\n'
-                  f'{book_list}\n\n'
-                  f'Wir sehen, du hast einen richtig guten Geschmack, aber bitte \n\n'
-                  f'gib das Buch/ die Bücher so schnell wie möglich zurück, denn auch andere möchten es lesen:) \n\n'
-                  f'\n\n'
-                  f'Deine FemBib'
-                )
-              send_mail(to_adress = user.mail, 
-                        subject = 'Rückgabe überfällig', 
-                        body = body)
-              for loan, _ in loan_books:
-                  loan.last_reminder_sent = today
-
-          session.commit()
-
-
-     finally:
-         session.close()
+    finally:
+        session.close()
 
 
 if __name__ == "__main__":
