@@ -46,7 +46,7 @@ def mail_reminder():
           
           predue_loans = (session.query(Loan)
                                     .filter(Loan.status.in_(['active']))
-                                    .filter(Loan.due_date = cutoff_predue)
+                                    .filter(Loan.due_date == cutoff_predue)
                                     .filter(Loan.last_reminder_sent == None)
                                     .options(joinedload(Loan.book),
                                              joinedload(Loan.user))
@@ -84,7 +84,7 @@ def mail_reminder():
 
           predue_loans_last_day = (session.query(Loan)
                                    .filter(Loan.status.in_(['active']))
-                                   .filter(Loan.due_date = cutoff_predue_last_day)
+                                   .filter(Loan.due_date == cutoff_predue_last_day)
                                    .options(joinedload(Loan.book),
                                             joinedload(Loan.user))
                                             .all())
@@ -93,7 +93,7 @@ def mail_reminder():
           
           
           for loan in predue_loans_last_day:
-            user_predue_last_day[loan.user].append((loan, loan.book.title, loan.due_date)
+            user_predue_last_day[loan.user].append((loan, loan.book.title, loan.due_date))
                                         
           for user, loan_books in user_predue_last_day.items():
                 book_list = '\n'.join(
@@ -123,7 +123,7 @@ def mail_reminder():
           overdue_loans = (session.query(Loan)
                            .filter(Loan.status.in_(['overdue']))
                            .filter((Loan.last_reminder_sent == None) | 
-                                   (Loan.last_reminder_sent = cutoff_overdue))
+                                   (Loan.last_reminder_sent == cutoff_overdue))
                            .options(joinedload(Loan.book), 
                                     joinedload(Loan.user))
                            .all())
