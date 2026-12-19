@@ -36,9 +36,9 @@ def register_user(username, password, mail):
         confirm_url = f'{APP_URL}/?token={token}'
         body = (
             f'Hallo {username}, \n\n'
-            f'bitte bestätige Deine E-Mail-Adresse: \n\n'
+            f'bitte bestätige Deine E-Mail-Adresse, um die Anmeldung abzuschließen: \n\n'
             f'{confirm_url}\n\n'
-            f'Lesegrüße von deiner FemBib'
+            f'Deine FemBib'
         )
         send_mail(mail, 'Bitte bestätige deine E-Mail', body)
 

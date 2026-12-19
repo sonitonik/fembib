@@ -76,7 +76,7 @@ def checkout_book(book_id, user_id, notes=None):
                                       Loan.user_id == user_id).first():
                 loan_date = date.today()
                 loan.loan_date = loan_date
-                due_date = loan_date + timedelta(days=42)
+                due_date = loan_date + timedelta(loan_duration_days)
                 loan.due_date = due_date
                 status = 'active'
                 loan.status = status
